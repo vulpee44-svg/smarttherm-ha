@@ -89,7 +89,7 @@ async def test_cloud_registry_and_reconfirmation_keep_entity_history(hass, cloud
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     ids = entities(hass, entry)
-    assert set(ids) == {"online", "room"}
+    assert set(ids) == {"online", "room", "mode", "target", "heating"}
     assert float(hass.states.get(ids["room"]).state) == 22.3
     cloud.devices[0]["disOnOff"] = "synthetic-B"
     coordinator, _ = hass.data[DOMAIN][entry.entry_id]
@@ -147,6 +147,29 @@ async def test_reconnect_delay_is_bounded_and_resets_after_success(hass, cloud):
     assert exc.value.retry_after == 60
 
 
+async def test_app_changes_are_read_into_existing_entities_without_climate_services(hass, cloud):
+    entry = cloud_entry(hass)
+    cloud.devices[0].update(work_mode="5", current_temprature="235", autoTemp="185", th_work="1")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    ids = entities(hass, entry)
+    assert not any(entity.startswith("climate.") for entity in ids.values())
+    coordinator, _ = hass.data[DOMAIN][entry.entry_id]
+    assert hass.states.get(ids["mode"]).state == "manual"
+    assert float(hass.states.get(ids["target"]).state) == 23.5
+    assert hass.states.get(ids["heating"]).state == "on"
+    cloud.devices[0].update(work_mode="0", th_work="0")
+    await coordinator.async_refresh()
+    assert hass.states.get(ids["mode"]).state == "schedule"
+    assert float(hass.states.get(ids["target"]).state) == 18.5
+    cloud.devices[0].update(work_mode="4")
+    await coordinator.async_refresh()
+    assert hass.states.get(ids["mode"]).state == "off"
+    assert hass.states.get(ids["target"]).state == "unknown"
+    assert hass.states.get(ids["heating"]).state == "off"
+    assert set(cloud.endpoints) == {"getDeviceListNew", "getDeviceStatus"}
+
+
 async def test_other_account_devices_discovered_without_another_login(hass, cloud):
     entry = cloud_entry(hass)
     cloud.devices += [row("bravo"), {**row("unknown"), "device_type": "81"}]
@@ -161,6 +184,6 @@ async def test_other_account_devices_discovered_without_another_login(hass, clou
     done = await hass.config_entries.flow.async_configure(flow["flow_id"], {"room_temperature": 22.3})
     assert done["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert set(entities(hass, done["result"])) == {"room", "online"}
+    assert set(entities(hass, done["result"])) == {"room", "online", "mode", "target", "heating"}
     assert done["result"].unique_id == cloud_unique_id("example-account", "bravo")
     assert "login" not in cloud.endpoints
