@@ -35,7 +35,11 @@ class SmartThermCoordinator(DataUpdateCoordinator):
         if self.demo:
             return self.simulation.state
         try:
-            if self.list_type:
+            if self.list_type == "22":
+                result = await self.client.type22_state(
+                    self.account, self.device_id, self.list_display_signature
+                )
+            elif self.list_type:
                 result = await self.client.list_room(
                     self.account, self.device_id, self.list_type, self.list_display_signature
                 )

@@ -17,6 +17,7 @@ class State:
     mode: str | None
     heating: bool | None
     online: bool
+    settings_source: str | None = None
 
     def matches_room_celsius(self, reference):
         """Compare an independent numeric app reading at the reported precision."""
@@ -38,6 +39,37 @@ LIST_READING_FIELDS = (
     "inside_temparature",
 )
 
+# The type 22 ControlAdd screen also distinguishes All Day. Other variants keep
+# their original decoder. Missing fields are never replaced with the app's UI defaults.
+TYPE22_MODES = {**TH_MODES, "2": "all_day"}
+TYPE22_SETTINGS_FIELDS = ("work_mode", "current_temprature", "autoTemp", "th_work")
+_TYPE22_CELSIUS = "type22-celsius-display"
+# Older entries kept a digest of the complete display byte. Its unit bit is enough
+# to retain a confirmed Celsius reading when an unrelated display bit changes.
+_HEX_DIGITS = "0123456789abcdefABCDEF"
+_LEGACY_CELSIUS_DIGESTS = frozenset(
+    hashlib.sha256((first + second).encode()).hexdigest()
+    for first in _HEX_DIGITS for second in _HEX_DIGITS if not int(second, 16) & 8
+)
+
+
+def with_type22_settings(room, fields, source):
+    """Add reported settings from one device snapshot to independently verified room data."""
+    if not room.online:
+        return room
+    raw_mode = fields.get("work_mode")
+    mode = TYPE22_MODES.get(str(raw_mode)) if type(raw_mode) in (str, int) else None
+    demand = fields.get("th_work")
+    heating = {"0": False, "1": True}.get(str(demand)) if type(demand) in (str, int) else None
+    target = None
+    flags = fields.get("disOnOff")
+    explicit_fahrenheit = (isinstance(flags, str) and re.fullmatch(r"[a-fA-F0-9]{2}", flags)
+                           and int(flags, 16) & 8)
+    if mode and mode != "off" and not explicit_fahrenheit:
+        field = "autoTemp" if mode == "schedule" else "current_temprature"
+        target = temperature_dc(fields.get(field), MIN_TEMP, MAX_TEMP)
+    return replace(room, target=target, mode=mode, heating=heating, settings_source=source)
+
 
 def list_device_type(value):
     """Canonical device type for an app-confirmed device-list reading."""
@@ -51,6 +83,8 @@ def type22_display_signature(fields):
     flags = fields.get("disOnOff")
     if not isinstance(flags, str):
         raise ProtocolError("missing_display_flags")
+    if re.fullmatch(r"[a-fA-F0-9]{2}", flags) and not int(flags, 16) & 8:
+        return _TYPE22_CELSIUS
     return hashlib.sha256(flags.encode("utf-8", errors="surrogatepass")).hexdigest()
 
 
@@ -72,7 +106,10 @@ def decode_list_room(fields, expected_type, display_signature=None):
             return State(None, None, None, None, False)
     flags = fields.get("disOnOff")
     if expected_type == "22":
-        if type22_display_signature(fields) != display_signature:
+        current_signature = type22_display_signature(fields)
+        legacy_celsius = (current_signature == _TYPE22_CELSIUS and isinstance(display_signature, str)
+                          and display_signature in _LEGACY_CELSIUS_DIGESTS)
+        if current_signature != display_signature and not legacy_celsius:
             raise ProtocolError("unconfirmed_display_flags")
     elif flags not in (None, ""):
         if not isinstance(flags, str) or not re.fullmatch(r"[0-9a-fA-F]{2}", flags) or int(flags, 16) & 8:

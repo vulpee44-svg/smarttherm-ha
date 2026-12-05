@@ -4,8 +4,11 @@ import json
 from dataclasses import dataclass, field
 import aiohttp
 from .const import API_ORIGIN
-from .model import LIST_READING_FIELDS, ProtocolError, decode_list_room, decode_state
-from .protocol import list_format
+from .model import (
+    LIST_READING_FIELDS, TYPE22_SETTINGS_FIELDS, ProtocolError, decode_list_room, decode_state,
+    with_type22_settings,
+)
+from .protocol import list_format, type22_status_fields
 
 class CloudError(Exception):
     pass
@@ -105,6 +108,8 @@ class CloudClient:
                 seen.add(did)
                 name = item.get("device_name")
                 fields = {key: item[key] for key in LIST_READING_FIELDS if key in item}
+                if type(item.get("device_type")) in (str, int) and str(item["device_type"]) == "22":
+                    fields.update({key: item[key] for key in TYPE22_SETTINGS_FIELDS if key in item})
                 label = name if isinstance(name, str) and name.strip() else "SmartTherm"
                 devices.append(Device(did, label, fields, list_format(item)))
             if len(items) < PAGE_SIZE:
@@ -126,3 +131,28 @@ class CloudClient:
     async def list_room(self, account, device_id, expected_type, display_signature=None):
         device = await self.device(account, device_id)
         return decode_list_room(device.fields, expected_type, display_signature)
+
+    async def type22_state(self, account, device_id, display_signature):
+        """Read room and settings for one identified online thermostat, using only HTTPS reads."""
+        device = await self.device(account, device_id)
+        room = decode_list_room(device.fields, "22", display_signature)
+        if not room.online:
+            return room
+        try:
+            payload = await self.status_payload(account, device_id)
+        except CloudTransportError:
+            payload = None
+        except ProtocolError:
+            return room
+        # A conflicting identity must never be treated as this thermostat's status.
+        if isinstance(payload, dict) and "device_id" in payload and payload["device_id"] != device_id:
+            return room
+        try:
+            fields = type22_status_fields(payload, device_id)
+        except ProtocolError:
+            return room
+        if fields is not None:
+            return with_type22_settings(room, fields, "device_status")
+        # Some responses are opaque. The app also receives these explicit model
+        # fields in the fresh, identity-checked device list.
+        return with_type22_settings(room, device.fields, "device_list")

@@ -28,6 +28,27 @@ def inspect_frame(text):
     return {"length": length, "message_type": text[4]}
 
 
+def type22_status_fields(payload, device_id):
+    """Inspect only the 60-character base-status L frame handled by the type 22 app screen."""
+    if not isinstance(payload, str) or payload[4:5] != "L" or not payload.startswith("##"):
+        return None
+    frame = inspect_frame(payload)
+    if frame["length"] != 60:
+        raise ProtocolError("unsupported_type22_base_frame")
+    if payload[5:17] != device_id:
+        raise ProtocolError("unexpected_state_device")
+    flags = payload[38:40]
+    if not _HEX_LENGTH.fullmatch(flags):
+        raise ProtocolError("invalid_type22_display_flags")
+    fields = {"work_mode": payload[17], "th_work": payload[18]}
+    if not int(flags, 16) & 8:
+        for key, start in (("current_temprature", 19), ("autoTemp", 36)):
+            encoded = payload[start:start + 2]
+            if _HEX_LENGTH.fullmatch(encoded):
+                fields[key] = int(encoded, 16) * 5
+    return fields
+
+
 class FrameReader:
     """Split the evidenced ASCII envelope. Payloads and unknown message types stay opaque."""
 
