@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {"title": "SmartTherm", "description": "DEMO nu comunică cu niciun dispozitiv. Cloud este experimental, numai pentru citire, și necesită HTTPS verificat.", "data": {"mode": "Mod de conectare"}},
+      "login": {"title": "Cont SmartTherm", "description": "Folosește contul din aplicație. Integrarea nu salvează parola. Dacă instalarea reușește, tokenul este salvat în Home Assistant. Fără HTTP și fără control real.", "data": {"email": "Email", "password": "Parolă"}},
+      "device": {"title": "Selectează termostatul", "description": "Prima pagină de dispozitive online. Configurarea cere un răspuns de stare recunoscut.", "data": {"device_id": "Termostat"}}
+    },
+    "error": {"invalid_auth": "Autentificare respinsă.", "cannot_connect": "Conexiunea HTTPS securizată a eșuat. HTTP este dezactivat.", "unsupported_protocol": "Răspunsul nu corespunde parserului. Configurarea s-a oprit; încălzirea nu a fost modificată."},
+    "abort": {"already_configured": "Dispozitivul este deja configurat.", "no_devices": "Nu am găsit un termostat disponibil pentru selecție.", "authentication_expired": "Autentificarea a expirat. Reia configurarea."}
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "config": {
+    "step": {
+      "user": {"title": "SmartTherm", "description": "DEMO does not connect to any device. Cloud mode is experimental and read-only; it requires working, verified HTTPS.", "data": {"mode": "Connection mode"}},
+      "login": {"title": "SmartTherm account", "description": "Enter the same account used in the SmartTherm app. Password is not saved by this integration. The token is saved in Home Assistant if setup succeeds. There is no HTTP fallback and no real device control.", "data": {"email": "Email", "password": "Password"}},
+      "device": {"title": "Select thermostat", "description": "First page of online devices returned by the app's thermostat-list API. Setup requires a recognizable status response.", "data": {"device_id": "Thermostat"}}
+    },
+    "error": {"invalid_auth": "Authentication rejected.", "cannot_connect": "Secure HTTPS request failed. HTTP fallback is disabled.", "unsupported_protocol": "The server response does not match the validated parser. Setup stopped; no heating settings changed."},
+    "abort": {"already_configured": "This device is already configured.", "no_devices": "No selectable thermostat found.", "authentication_expired": "Authentication expired. Restart setup."}
+  }
+}

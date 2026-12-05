@@ -1,0 +1,25 @@
+test_duplicate_device (test_smarttherm.CloudTests.test_duplicate_device) ... ok
+test_invalid_auth (test_smarttherm.CloudTests.test_invalid_auth) ... ok
+test_login_devices_state (test_smarttherm.CloudTests.test_login_devices_state) ... ok
+test_no_write_endpoint (test_smarttherm.CloudTests.test_no_write_endpoint) ... ok
+test_raw_frame_fails_closed (test_smarttherm.CloudTests.test_raw_frame_fails_closed) ... ok
+test_redirect_rejected (test_smarttherm.CloudTests.test_redirect_rejected) ... ok
+test_unknown_login (test_smarttherm.CloudTests.test_unknown_login) ... ok
+test_demo_auto (test_smarttherm.ModelTests.test_demo_auto) ... ok
+test_demo_off (test_smarttherm.ModelTests.test_demo_off) ... ok
+test_demo_target (test_smarttherm.ModelTests.test_demo_target) ... ok
+test_frame (test_smarttherm.ModelTests.test_frame) ... ok
+test_frame_invalid (test_smarttherm.ModelTests.test_frame_invalid) ... ok
+test_manual (test_smarttherm.ModelTests.test_manual) ... ok
+test_off (test_smarttherm.ModelTests.test_off) ... ok
+test_offline (test_smarttherm.ModelTests.test_offline) ... ok
+test_reject_ambiguous (test_smarttherm.ModelTests.test_reject_ambiguous) ... ok
+test_schedule (test_smarttherm.ModelTests.test_schedule) ... ok
+test_target_rejects (test_smarttherm.ModelTests.test_target_rejects) ... ok
+test_target_valid (test_smarttherm.ModelTests.test_target_valid) ... ok
+test_unknown_heating (test_smarttherm.ModelTests.test_unknown_heating) ... ok
+
+----------------------------------------------------------------------
+Ran 20 tests in 0.077s
+
+OK
