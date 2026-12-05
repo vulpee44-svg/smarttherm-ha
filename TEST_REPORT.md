@@ -1,5 +1,9 @@
 # Test report and development checklist
 
+## Status replies in 0.1.5-alpha
+
+The v0.1.4-alpha baseline passed 60 standalone tests. The updated suite passed 67 locally on CPython 3.12.14. Seven synthetic cases cover two matching identifiers, a repeated reference, one match, unusable or foreign frames, transport failure, eligibility and authentication rejection. The native suite includes the read-only action plus increasing and decreasing the DEMO target and selecting each of its three modes. Per-revision results are available from the workflow. [Validation runs](https://github.com/vulpee44-svg/smarttherm-ha/actions)
+
 ## Type 22 settings in 0.1.4-alpha
 
 The 0.1.3-alpha baseline passed 50 standalone tests before this change. The new suite passed 60 on CPython 3.12.14, including ten new synthetic cases for type 22 settings. They cover the matched base frame, manual versus scheduled targets, Off, boost overlays, rejection of foreign or malformed status, Fahrenheit, missing demand, a partial status outage and previously confirmed display flags. The six-test native suite includes a simulated device changing from Manual through Schedule to Off. Native execution and repository validation are reported per revision. [Validation runs](https://github.com/vulpee44-svg/smarttherm-ha/actions)

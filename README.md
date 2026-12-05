@@ -30,6 +30,8 @@ The room sensor becomes unavailable when its reading cannot be verified. **Recon
 
 ## Development
 
+Administrators can use **Developer tools → Actions → SmartTherm: Check thermostat status replies** for a configured type 22 thermostat. The action sends two individually identified read requests over the existing HTTPS session. Its result shows how many status replies matched their requests. Running this check leaves the thermostat settings untouched. [How to read the result](INSTALL.md#check-thermostat-status-replies)
+
 The standalone test suite uses synthetic data, including an HTTPS server with an ephemeral test certificate. A separate suite exercises Home Assistant's config flow, entity registry, services and coordinator. [Test report and development checklist](TEST_REPORT.md) · [Changes](CHANGELOG.md) · [CI results](https://github.com/vulpee44-svg/smarttherm-ha/actions)
 
 The supplied v0.1.0 prototype and subsequent releases remain identifiable by their Git tags. The MIT license covers original project code and documentation. Dependencies retain their own licenses. [Original provenance](docs/PROVENANCE.md) · [MIT license](LICENSE)

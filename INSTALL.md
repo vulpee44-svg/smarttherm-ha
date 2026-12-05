@@ -31,3 +31,17 @@ To roll back, choose the previous tag in Marketplace/HACS, or restore its compon
 | Heating controls appear | Check the entity's device before acting. The SmartTherm climate entity belongs to the DEMO simulation. |
 
 Use the room sensor in a native Sensor or History Graph card. Entity IDs are assigned by the local Home Assistant instance. The last known value is available in History even when there is no current verified reading, subject to Recorder retention. [Home Assistant History Graph](https://www.home-assistant.io/dashboards/history-graph/)
+
+## Check thermostat status replies
+
+In **Developer tools → Actions**, select **SmartTherm: Check thermostat status replies**, choose the Cloud entry for the type 22 thermostat and perform the action once. The normal polling cycle continues independently.
+
+| Result | Meaning |
+| --- | --- |
+| `requests_sent` | Number of tagged HTTPS status reads attempted. A completed check attempts two. |
+| `valid_status_replies` | Number of supported Celsius status frames from the selected device with a readable reference and usable settings. |
+| `matching_request_ids` | Number that carried the reference sent with that particular read. Two matches show request correlation on this read path. |
+| `repeated_reply_id` | True when both valid frames returned the same reference. A blank value means fewer than two valid frames were received. |
+| `transport_errors` | Number of status reads that encountered a transport failure. |
+
+These are read requests. No heating command is transmitted or acknowledged during the check.

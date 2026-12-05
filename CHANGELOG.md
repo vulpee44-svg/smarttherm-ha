@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5-alpha
+
+- Add an on-demand, read-only status check for configured type 22 thermostats. Compare two distinct HTTPS request identifiers with validated status replies and report only aggregate results.
+- Exercise temperature increase, decrease, Schedule, Manual and Off through the native DEMO climate services. Cloud continues to expose read-only sensors.
+
 ## 0.1.4-alpha
 
 - Add read-only type 22 target temperature, operating mode and reported heating demand to the existing device.
