@@ -1,9 +1,11 @@
 import asyncio
 import json
 import unittest
-from custom_components.smarttherm.model import DemoDevice, decode_state, validate_target, ProtocolError
+from custom_components.smarttherm.model import (
+    DemoDevice, decode_list_room, decode_state, list_device_type, validate_target, ProtocolError,
+)
 from custom_components.smarttherm.api import CloudClient, CloudError, CloudTransportError, CloudAuthError, Account
-from custom_components.smarttherm.protocol import inspect_frame
+from custom_components.smarttherm.protocol import inspect_frame, list_format, response_format
 
 BEAN = dict(device_id="fixture-1", device_type="02", disOnOff="01", online=True,
             inside_temparature=61, current_temprature=60, autoTemp=200, th_work="0", work_mode="5")
@@ -76,5 +78,114 @@ class CloudTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ProtocolError): await CloudClient(FakeSession([fixture({"status":"unknown"})])).login("test","test")
     async def test_duplicate_device(self):
         with self.assertRaises(ProtocolError): await CloudClient(FakeSession([fixture({"devices":[{"device_id":"1"},{"device_id":"1"}]})])).devices(Account("42","fixture"))
+
+class ListRoomTests(unittest.TestCase):
+    def setUp(self):
+        self.row = {"device_type": "02", "inside_temparature": "214",
+                    "current_temprature": "250", "online": "1"}
+
+    def test_only_measured_room_is_returned(self):
+        for code in ("02", "2", 2):
+            with self.subTest(code=code):
+                state = decode_list_room({**self.row, "device_type": code}, "02")
+                self.assertEqual(state.room, 21.4)
+                self.assertTrue(state.online)
+                self.assertIsNone(state.target)
+                self.assertIsNone(state.heating)
+                self.assertIsNone(state.mode)
+
+    def test_offline_and_unknown_availability(self):
+        for offline in (False, 0, "0"):
+            state = decode_list_room({**self.row, "online": offline}, "02")
+            self.assertFalse(state.online)
+            self.assertIsNone(state.room)
+        for value in (None, "maybe", 1.0, 7):
+            with self.subTest(value=value), self.assertRaises(ProtocolError):
+                decode_list_room({**self.row, "online": value}, "02")
+        filtered = {k: v for k, v in self.row.items() if k != "online"}
+        self.assertEqual(decode_list_room(filtered, "02").room, 21.4)
+
+    def test_device_type_is_bound(self):
+        for value in ("81", True, None, "01"):
+            with self.subTest(value=value), self.assertRaises(ProtocolError):
+                decode_list_room({**self.row, "device_type": value}, "02")
+        self.assertEqual(list_device_type(1), "01")
+
+    def test_reference_must_equal_the_online_room_reading(self):
+        reading = decode_list_room(self.row, "02")
+        self.assertTrue(reading.matches_room_celsius(21.4))
+        for value in (25, 21.3, "21.4", True, None, float("nan")):
+            with self.subTest(reference=value):
+                self.assertFalse(reading.matches_room_celsius(value))
+        offline = decode_list_room({**self.row, "online": False}, "02")
+        self.assertFalse(offline.matches_room_celsius(21.4))
+
+    def test_missing_and_unscaled_measurements_never_use_target(self):
+        for value in (None, "", True, "21.4", 21.4, "9999", "-9999"):
+            with self.subTest(value=value), self.assertRaises(ProtocolError):
+                decode_list_room({**self.row, "inside_temparature": value}, "02")
+
+    def test_unit_conflicts_stop_the_read(self):
+        for fields in ({"disOnOff": "09"}, {"disOnOff": "?"}, {"temp_unit": "°F"},
+                       {"temperature_unit": "unknown"}, {"temperature_unit": 0}):
+            with self.subTest(fields=fields), self.assertRaises(ProtocolError):
+                decode_list_room({**self.row, **fields}, "02")
+        for fields in ({"disOnOff": "01"}, {"temperature_unit": "°C"}, {"temp_unit": "Celsius"}):
+            self.assertEqual(decode_list_room({**self.row, **fields}, "02").room, 21.4)
+
+    def test_format_output_keeps_only_known_structure(self):
+        private = "private-fixture-value"
+        doc = {"message": json.dumps({"device_id": private, "token": private}),
+               private: private, "data": {"device_name": private}, "status": True}
+        summary = response_format(doc)
+        self.assertIn("JSON text", summary)
+        self.assertIn("device_id=text", summary)
+        self.assertNotIn(private, summary)
+        self.assertNotIn("token", summary)
+        self.assertNotIn("061x", response_format("##061x"))
+        self.assertIn("6 chars", response_format("##061x"))
+        self.assertEqual(response_format("<html>private-fixture-value</html>"), "HTML")
+        self.assertNotIn(private, list_format({**self.row, "device_name": private}))
+        self.assertNotIn(private, list_format({**self.row, "inside_temparature": private}))
+
+
+class CloudListTests(unittest.IsolatedAsyncioTestCase):
+    async def test_polls_fresh_selected_id_only(self):
+        first = {"device_id": "first-fixture", "device_type": "02", "inside_temparature": "290"}
+        chosen = {"device_id": "chosen-fixture", "device_type": "02", "inside_temparature": "214"}
+        session = FakeSession([fixture({"devices": [first, chosen]}),
+                               fixture({"devices": [{**chosen, "inside_temparature": "215"}, first]})])
+        client = CloudClient(session)
+        account = Account("test", "fixture")
+        self.assertEqual((await client.list_room(account, "chosen-fixture", "02")).room, 21.4)
+        self.assertEqual((await client.list_room(account, "chosen-fixture", "02")).room, 21.5)
+        for url, options in session.calls:
+            self.assertTrue(url.endswith("/getDeviceListNew"))
+            self.assertEqual(options["data"]["online"], "1")
+            self.assertTrue(options["ssl"])
+            self.assertFalse(options["allow_redirects"])
+
+    async def test_missing_and_duplicate_selected_id_fail(self):
+        row = {"device_id": "selected", "device_type": "02", "inside_temparature": "214"}
+        for devices in ([], [{**row, "device_id": "other"}], [row, row]):
+            with self.subTest(devices=devices), self.assertRaises(ProtocolError):
+                await CloudClient(FakeSession([fixture({"devices": devices})])).list_room(
+                    Account("test", "fixture"), "selected", "02")
+
+    async def test_list_does_not_retain_personal_fields_or_raw_messages(self):
+        row = {"device_id": "selected", "device_type": "02", "inside_temparature": "214",
+               "token": "private-fixture", "message": "private-fixture"}
+        client = CloudClient(FakeSession([fixture({"devices": [row]})]))
+        device, = await client.devices(Account("test", "fixture"))
+        self.assertEqual(set(device.fields), {"device_type", "inside_temparature"})
+        self.assertNotIn("private-fixture", device.format_summary)
+
+    async def test_opaque_status_is_classified_without_decoding_a_temperature(self):
+        client = CloudClient(FakeSession([fixture({"message": "##061x"})]))
+        payload = await client.status_payload(Account("test", "fixture"), "selected")
+        self.assertIn("## frame", response_format(payload))
+        with self.assertRaises(ProtocolError):
+            decode_state(payload, "selected")
+
 
 if __name__ == '__main__': unittest.main()
