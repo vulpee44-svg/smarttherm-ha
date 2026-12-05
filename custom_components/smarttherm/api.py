@@ -16,18 +16,20 @@ class CloudTransportError(CloudError):
 
 @dataclass(frozen=True)
 class Account:
-    user_id: str
+    user_id: str = field(repr=False)
     token: str = field(repr=False)
 
 @dataclass(frozen=True)
 class Device:
-    device_id: str
-    name: str
+    device_id: str = field(repr=False)
+    name: str = field(repr=False)
     fields: dict = field(default_factory=dict, repr=False, compare=False)
     format_summary: str = field(default="", repr=False, compare=False)
 
 # Restrict every request to these three endpoints. No write APIs exist in this version.
 READ_ENDPOINTS = frozenset({"login", "getDeviceListNew", "getDeviceStatus"})
+PAGE_SIZE = 12
+MAX_DEVICE_PAGES = 128
 
 class CloudClient:
     def __init__(self, session):
@@ -81,31 +83,39 @@ class CloudClient:
         return {"user_id": account.user_id, "token": account.token}
 
     async def devices(self, account):
-        # Request fields/defaults independently checked in the APK bytecode.
-        # First page only; the app's initial filter is deliberately preserved.
-        result = await self._post("getDeviceListNew", {
-            **self._auth(account), "pageNum": "1", "pageSize": "12", "online": "1",
-            "device_type": "01,02,04,05,06,07,22,08,25,39",
-        })
-        items = result.get("devices") if isinstance(result, dict) else None
-        if not isinstance(items, list):
-            raise ProtocolError("unsupported_device_list")
+        """Enumerate the online device filter used by the app without returning a partial list."""
         devices = []
         seen = set()
-        for item in items:
-            if not isinstance(item, dict):
+        for page in range(1, MAX_DEVICE_PAGES + 1):
+            result = await self._post("getDeviceListNew", {
+                **self._auth(account), "pageNum": str(page), "pageSize": str(PAGE_SIZE),
+                "online": "1", "device_type": "01,02,04,05,06,07,22,08,25,39",
+            })
+            items = result.get("devices") if isinstance(result, dict) else None
+            if not isinstance(items, list) or len(items) > PAGE_SIZE:
                 raise ProtocolError("unsupported_device_list")
-            did = item.get("device_id")
-            if not isinstance(did, str) or not did.strip():
-                raise ProtocolError("unsupported_device_list")
-            if did in seen:
-                raise ProtocolError("duplicate_device_id")
-            seen.add(did)
-            name = item.get("device_name")
-            fields = {key: item[key] for key in LIST_READING_FIELDS if key in item}
-            label = name if isinstance(name, str) and name.strip() else "SmartTherm"
-            devices.append(Device(did, label, fields, list_format(item)))
-        return devices
+            for item in items:
+                if not isinstance(item, dict):
+                    raise ProtocolError("unsupported_device_list")
+                did = item.get("device_id")
+                if not isinstance(did, str) or not did.strip():
+                    raise ProtocolError("unsupported_device_list")
+                if did in seen:
+                    raise ProtocolError("duplicate_device_id")
+                seen.add(did)
+                name = item.get("device_name")
+                fields = {key: item[key] for key in LIST_READING_FIELDS if key in item}
+                label = name if isinstance(name, str) and name.strip() else "SmartTherm"
+                devices.append(Device(did, label, fields, list_format(item)))
+            if len(items) < PAGE_SIZE:
+                return devices
+        raise ProtocolError("device_list_limit")
+
+    async def device(self, account, device_id):
+        for item in await self.devices(account):
+            if item.device_id == device_id:
+                return item
+        raise ProtocolError("missing_from_online_list")
 
     async def status_payload(self, account, device_id):
         return await self._post("getDeviceStatus", {**self._auth(account), "device_id": device_id})
@@ -114,8 +124,5 @@ class CloudClient:
         return decode_state(await self.status_payload(account, device_id), device_id)
 
     async def list_room(self, account, device_id, expected_type, display_signature=None):
-        for device in await self.devices(account):
-            if device.device_id == device_id:
-                return decode_list_room(device.fields, expected_type, display_signature)
-        # A first page of online devices cannot establish why a device is absent.
-        raise ProtocolError("missing_from_online_list")
+        device = await self.device(account, device_id)
+        return decode_list_room(device.fields, expected_type, display_signature)

@@ -12,7 +12,7 @@ async def async_setup_entry(hass, entry, async_add_entities):
 
 class SmartThermClimate(SmartThermEntity, ClimateEntity):
     _attr_name = "Thermostat DEMO"
-    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_native_temperature_unit = UnitOfTemperature.CELSIUS
     _attr_min_temp = MIN_TEMP
     _attr_max_temp = MAX_TEMP
     _attr_target_temperature_step = STEP
@@ -22,11 +22,18 @@ class SmartThermClimate(SmartThermEntity, ClimateEntity):
     def __init__(self, coordinator, entry):
         super().__init__(coordinator, entry, "climate_demo")
     @property
-    def current_temperature(self):
+    def native_current_temperature(self):
         return self.coordinator.data.room
     @property
-    def target_temperature(self):
+    def native_target_temperature(self):
         return self.coordinator.data.target
+
+    if not hasattr(ClimateEntity, "native_temperature_unit"):
+        # Older Core versions use the original ClimateEntity property names.
+        _attr_temperature_unit = _attr_native_temperature_unit
+        current_temperature = native_current_temperature
+        target_temperature = native_target_temperature
+
     @property
     def hvac_mode(self):
         return {"off": HVACMode.OFF, "manual": HVACMode.HEAT, "schedule": HVACMode.AUTO}[self.coordinator.data.mode]

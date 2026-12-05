@@ -1,6 +1,8 @@
 """SmartTherm integration; no network communication at import time."""
 from __future__ import annotations
-from .const import DOMAIN, MODE_DEMO
+from .api import CloudError
+from .const import DOMAIN, MODE_DEMO, cloud_unique_id
+from .model import ProtocolError, list_device_type
 
 async def async_setup_entry(hass, entry):
     from homeassistant.const import Platform
@@ -16,7 +18,37 @@ async def async_setup_entry(hass, entry):
     except Exception:
         hass.data[DOMAIN].pop(entry.entry_id, None)
         raise
+    if not coordinator.demo:
+        account_id = entry.data["user_id"]
+        first = next(c for c, _ in hass.data[DOMAIN].values()
+                     if c.account is not None and c.account.user_id == account_id)
+        if coordinator is first:
+            entry.async_create_background_task(
+                hass, _discover_account_devices(hass, entry, coordinator), "SmartTherm discovery"
+            )
     return True
+
+
+async def _discover_account_devices(hass, entry, coordinator):
+    from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY
+
+    try:
+        devices = await coordinator.client.devices(coordinator.account)
+    except (CloudError, ProtocolError):
+        # Discovery is optional. The coordinator handles availability and reauthentication.
+        return
+    for device in devices:
+        try:
+            list_device_type(device.fields.get("device_type"))
+        except ProtocolError:
+            continue
+        unique_id = cloud_unique_id(coordinator.account.user_id, device.device_id)
+        if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id):
+            continue
+        await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": SOURCE_INTEGRATION_DISCOVERY},
+            data={"parent": entry.entry_id, "device_id": device.device_id, "name": device.name},
+        )
 
 async def async_unload_entry(hass, entry):
     _, platforms = hass.data[DOMAIN][entry.entry_id]
