@@ -7,7 +7,7 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import CloudClient, CloudError, CloudAuthError
 from .const import DOMAIN, MODE_DEMO, MODE_CLOUD, SOURCE_LIST
-from .model import ProtocolError, decode_list_room, decode_state, list_device_type
+from .model import ProtocolError, decode_list_room, decode_state, list_device_type, type22_display_signature
 from .protocol import response_format
 
 class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -16,6 +16,7 @@ class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     _devices = None
     _chosen = None
     _status_format = ""
+    _display_signature = None
 
     async def async_step_user(self, user_input=None):
         if user_input is not None:
@@ -92,7 +93,8 @@ class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="unknown_format", description_placeholders=self._format_details())
         try:
             device_type = list_device_type(self._chosen.fields.get("device_type"))
-            reading = decode_list_room(self._chosen.fields, device_type)
+            self._display_signature = type22_display_signature(self._chosen.fields) if device_type == "22" else None
+            reading = decode_list_room(self._chosen.fields, device_type, self._display_signature)
         except ProtocolError:
             return self.async_abort(reason="unknown_format", description_placeholders=self._format_details())
         if not reading.online:
@@ -106,7 +108,9 @@ class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             client = CloudClient(async_get_clientsession(self.hass))
             device_type = list_device_type(self._chosen.fields["device_type"])
             try:
-                reading = await client.list_room(self._account, self._chosen.device_id, device_type)
+                reading = await client.list_room(
+                    self._account, self._chosen.device_id, device_type, self._display_signature
+                )
             except CloudAuthError:
                 return self.async_abort(reason="authentication_expired")
             except CloudError:
@@ -117,7 +121,10 @@ class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 if not reading.online:
                     return self.async_abort(reason="not_online")
                 if reading.matches_room_celsius(user_input["room_temperature"]):
-                    return await self._finish_device({"source": SOURCE_LIST, "list_device_type": device_type})
+                    source_data = {"source": SOURCE_LIST, "list_device_type": device_type}
+                    if self._display_signature is not None:
+                        source_data["list_display_signature"] = self._display_signature
+                    return await self._finish_device(source_data)
                 errors["base"] = "room_mismatch"
         return self.async_show_form(
             step_id="confirm_room", errors=errors, description_placeholders=self._format_details(),

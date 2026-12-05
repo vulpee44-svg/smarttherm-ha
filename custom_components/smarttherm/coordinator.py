@@ -18,6 +18,7 @@ class SmartThermCoordinator(DataUpdateCoordinator):
         self.device_id = "demo" if self.demo else entry.data["device_id"]
         self.device_name = "SmartTherm DEMO" if self.demo else entry.data["name"]
         self.list_type = entry.data["list_device_type"] if entry.data.get("source") == SOURCE_LIST else None
+        self.list_display_signature = entry.data.get("list_display_signature")
         super().__init__(hass, _LOGGER, name=DOMAIN, config_entry=entry,
                          update_interval=None if self.demo else timedelta(seconds=POLL_SECONDS))
 
@@ -26,7 +27,9 @@ class SmartThermCoordinator(DataUpdateCoordinator):
             return self.simulation.state
         try:
             if self.list_type:
-                return await self.client.list_room(self.account, self.device_id, self.list_type)
+                return await self.client.list_room(
+                    self.account, self.device_id, self.list_type, self.list_display_signature
+                )
             return await self.client.state(self.account, self.device_id)
         except CloudAuthError:
             raise ConfigEntryAuthFailed("SmartTherm authentication rejected; remove and re-add the entry") from None

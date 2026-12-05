@@ -1,6 +1,7 @@
 """Conservative state conversion; no network or device writes."""
 from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
+import hashlib
 import re
 from .const import MIN_TEMP, MAX_TEMP
 
@@ -39,13 +40,21 @@ LIST_READING_FIELDS = (
 
 
 def list_device_type(value):
-    """Canonical code for the two thermostat types supported by this integration."""
-    if type(value) not in (int, str) or str(value) not in {"1", "2", "01", "02"}:
+    """Canonical device type for an app-confirmed device-list reading."""
+    if type(value) not in (int, str) or str(value) not in {"1", "2", "01", "02", "22"}:
         raise ProtocolError("unsupported_device_type")
     return str(value).zfill(2)
 
 
-def decode_list_room(fields, expected_type):
+def type22_display_signature(fields):
+    """Bind the unparsed display flags to the Celsius reading confirmed in setup."""
+    flags = fields.get("disOnOff")
+    if not isinstance(flags, str):
+        raise ProtocolError("missing_display_flags")
+    return hashlib.sha256(flags.encode("utf-8", errors="surrogatepass")).hexdigest()
+
+
+def decode_list_room(fields, expected_type, display_signature=None):
     """Read the selected member of a fresh online-filtered device list.
 
     The calling flow independently confirms the scale and Celsius reading before
@@ -53,6 +62,8 @@ def decode_list_room(fields, expected_type):
     """
     if list_device_type(fields.get("device_type")) != expected_type:
         raise ProtocolError("unexpected_device_type")
+    if expected_type == "22" and "online" not in fields:
+        raise ProtocolError("unknown_availability")
     if "online" in fields:
         online = fields["online"]
         if type(online) not in (int, str, bool) or online not in (0, 1, "0", "1"):
@@ -60,7 +71,10 @@ def decode_list_room(fields, expected_type):
         if online in (0, "0"):
             return State(None, None, None, None, False)
     flags = fields.get("disOnOff")
-    if flags not in (None, ""):
+    if expected_type == "22":
+        if type22_display_signature(fields) != display_signature:
+            raise ProtocolError("unconfirmed_display_flags")
+    elif flags not in (None, ""):
         if not isinstance(flags, str) or not re.fullmatch(r"[0-9a-fA-F]{2}", flags) or int(flags, 16) & 8:
             raise ProtocolError("unknown_or_non_celsius_unit")
     for key in ("temperature_unit", "temp_unit"):

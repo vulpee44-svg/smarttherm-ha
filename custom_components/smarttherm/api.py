@@ -113,9 +113,9 @@ class CloudClient:
     async def state(self, account, device_id):
         return decode_state(await self.status_payload(account, device_id), device_id)
 
-    async def list_room(self, account, device_id, expected_type):
+    async def list_room(self, account, device_id, expected_type, display_signature=None):
         for device in await self.devices(account):
             if device.device_id == device_id:
-                return decode_list_room(device.fields, expected_type)
+                return decode_list_room(device.fields, expected_type, display_signature)
         # A first page of online devices cannot establish why a device is absent.
         raise ProtocolError("missing_from_online_list")
