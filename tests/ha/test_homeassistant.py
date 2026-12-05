@@ -4,6 +4,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
@@ -81,6 +82,45 @@ async def test_demo_normal_flow_and_native_services(hass, cloud):
                                    {"entity_id": climate, "hvac_mode": "off"}, blocking=True)
     assert hass.states.get(climate).state == "off"
     assert float(hass.states.get(ids["target"]).state) == 23.5
+    assert cloud.endpoints == []
+
+
+async def test_status_check_action_returns_counts_without_changing_entities(hass, cloud):
+    entry = cloud_entry(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done(wait_background_tasks=True)
+    before = entities(hass, entry)
+    cloud.endpoints.clear()
+    result = await hass.services.async_call(
+        DOMAIN, "check_status_replies", {"config_entry_id": entry.entry_id},
+        blocking=True, return_response=True,
+    )
+    assert result == {"requests_sent": 2, "valid_status_replies": 0, "matching_request_ids": 0,
+                      "repeated_reply_id": None, "transport_errors": 0}
+    assert cloud.endpoints == ["getDeviceListNew", "getDeviceStatus", "getDeviceStatus"]
+    assert entities(hass, entry) == before
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "check_status_replies", {"config_entry_id": "unloaded"},
+                                       blocking=True, return_response=True)
+
+
+async def test_demo_plus_minus_and_all_three_modes_are_local(hass, cloud):
+    entry = MockConfigEntry(domain=DOMAIN, title="Simulation", data={"mode": MODE_DEMO})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    climate = entities(hass, entry)["climate_demo"]
+    initial = hass.states.get(climate).attributes["temperature"]
+    for target in (initial + 0.5, initial):
+        await hass.services.async_call("climate", "set_temperature",
+                                       {"entity_id": climate, "temperature": target}, blocking=True)
+        assert hass.states.get(climate).attributes["temperature"] == target
+    for mode in ("auto", "off", "heat"):
+        await hass.services.async_call("climate", "set_hvac_mode",
+                                       {"entity_id": climate, "hvac_mode": mode}, blocking=True)
+        assert hass.states.get(climate).state == mode
+    with pytest.raises(ServiceValidationError):
+        await hass.services.async_call(DOMAIN, "check_status_replies", {"config_entry_id": entry.entry_id},
+                                       blocking=True, return_response=True)
     assert cloud.endpoints == []
 
 
