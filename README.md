@@ -5,7 +5,7 @@ SmartTherm is an independent, experimental Home Assistant integration for OCSTAT
 | Feature | Cloud | DEMO |
 | --- | --- | --- |
 | Room temperature | Measured value when the source is verified | Fixed simulated temperature |
-| Target, mode, heating request | Available only from a supported complete status response. The type 22 list reader supplies room temperature and reported availability. | Simulated |
+| Target, mode, heating request | Type 22 reads the selected thermostat's base-status response or explicit fields in its device-list record. Supported complete 01/02 JSON states retain their existing reader. | Simulated |
 | Thermostat controls | Read-only | Set temperature, Heat, Off and Auto |
 | Temperature history | Home Assistant Recorder stores the room sensor's readings | Home Assistant can record simulated readings separately |
 
@@ -23,6 +23,8 @@ Open the custom repository, enable pre-releases and select the desired release. 
 2. Select your thermostat from the vendor's online list. SmartTherm follows the vendor's pagination and matches the cloud device identifier each time it reads a measurement.
 3. When prompted, refresh the official app and enter the **measured room temperature in °C**. Setup fetches another reading for the same device and checks it against your entry. For type 22 it also binds the confirmation to the display configuration.
 4. Look for additional supported online thermostats under **Discovered**. Each uses the existing account. A device that relies on the list reader needs its own temperature confirmation.
+
+For type 22, **Reported target temperature**, **Operating mode** and **Reported heating request** update on the normal polling cycle, usually about once per minute. Manual and scheduled setpoints have separate sources. Off has no reported target. A change made in the official app appears once the vendor reports it and Home Assistant completes its next poll. The cloud integration registers sensors only.
 
 The room sensor becomes unavailable when its reading cannot be verified. **Reconfigure** lets you confirm Celsius again while keeping its history. HTTP authentication rejection starts Home Assistant's reauthentication flow. A successful sign-in with the same account renews its configured thermostats. The integration stores the session token in Home Assistant. [Protocol evidence and limits](PROTOCOL.md) · [Privacy and transport](SECURITY.md)
 

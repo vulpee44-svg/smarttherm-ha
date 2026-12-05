@@ -25,7 +25,8 @@ To roll back, choose the previous tag in Marketplace/HACS, or restore its compon
 | **Room temperature** is unavailable | Check the official app, the **Reported online** entity and the SmartTherm error in **Settings → System → Logs**. A failed cloud read also makes Reported online unavailable. Only an explicit offline value sets it to off. |
 | Display settings changed | Open the entry menu and choose **Reconfigure**. Refresh the official app, then enter the measured room value in °C. A matching fresh reading updates the confirmation without replacing the entry. |
 | Sign-in requested | Open the existing entry's reauthentication prompt through a secure Home Assistant connection. Use the original account. The integration replaces the session for entries tied to that account. |
-| Only two entities on type 22 | The verified list source exposes room temperature and reported online state. Its setpoint, operating mode and heating request still lack a verified decoder. |
+| Only two entities on type 22 | Check the installed version and complete any requested Core restart. Starting in 0.1.4-alpha the existing type 22 entry gains three read-only entities for target temperature, operating mode and reported heating request. |
+| The target is blank | Off has no reported target. Unavailable, malformed, out-of-range or unit-conflicting data also leaves the target unknown. Open the mode and target entity details to see which cloud source supplied them. |
 | History graph is empty | Open the room sensor's history and check Recorder availability, exclusions and retention. New history starts when Recorder receives measurements. Unavailable intervals can appear as gaps. |
 | Heating controls appear | Check the entity's device before acting. The SmartTherm climate entity belongs to the DEMO simulation. |
 

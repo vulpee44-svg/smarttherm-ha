@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4-alpha
+
+- Add read-only type 22 target temperature, operating mode and reported heating demand to the existing device.
+- Read the matched base-status frame or the selected online device's explicit list fields. Keep manual and scheduled targets distinct and leave Off without a setpoint.
+- Keep previously confirmed Celsius readings available across unrelated changes to a recognized display byte. Preserve independent confirmation for opaque display flags.
+- Add English and Romanian mode labels and tests for polling after mode changes. Physical thermostat services remain outside this release.
+
 ## 0.1.3-alpha
 
 - Discover supported online devices across the vendor's paginated list. Additional thermostats can use the existing account and retain their own Celsius confirmation.

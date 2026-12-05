@@ -1,5 +1,11 @@
 # Test report and development checklist
 
+## Type 22 settings in 0.1.4-alpha
+
+The 0.1.3-alpha baseline passed 50 standalone tests before this change. The new suite passed 60 on CPython 3.12.14, including ten new synthetic cases for type 22 settings. They cover the matched base frame, manual versus scheduled targets, Off, boost overlays, rejection of foreign or malformed status, Fahrenheit, missing demand, a partial status outage and previously confirmed display flags. The six-test native suite includes a simulated device changing from Manual through Schedule to Off. Native execution and repository validation are reported per revision. [Validation runs](https://github.com/vulpee44-svg/smarttherm-ha/actions)
+
+The Android package was inspected offline. The dedicated type 22 screen, its base-status receiver and the state decoder were traced. The package, implementation and private household observations are excluded from this repository.
+
 ## Results on 2026-12-05
 
 | Build and scope | Result | Environment or evidence |
@@ -44,5 +50,6 @@ The supplied Android package and both named research archives were inspected pri
 - [x] Add a buffered envelope decoder and tests for connection boundaries. Check the release tree for household information and credentials before publication.
 - [ ] Establish whether a vendor measurement timestamp or offline inventory exists and measure actual token expiry behavior.
 - [ ] Identify the exact thermostat model and validate additional frame layouts and firmware fields against independent read-only evidence.
-- [ ] Validate type 22 setpoint, operating mode, heat request, Boost, Holiday and schedule semantics. Obtain separate approval before any hardware write test.
+- [x] Trace type 22 reported setpoint, mode, heat request and boost indicators to the dedicated app screen and cover the read path using synthetic data.
+- [ ] Validate physical control limits, command acknowledgements and schedule editing. Obtain separate approval before any hardware write test.
 - [ ] Establish secure push transport before building a live push client. A Wi-Fi module discovery response establishes only the presence of the module.
