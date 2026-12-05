@@ -2,7 +2,8 @@ import asyncio
 import json
 import unittest
 from custom_components.smarttherm.model import (
-    DemoDevice, decode_list_room, decode_state, list_device_type, validate_target, ProtocolError,
+    DemoDevice, decode_list_room, decode_state, list_device_type, type22_display_signature,
+    validate_target, ProtocolError,
 )
 from custom_components.smarttherm.api import CloudClient, CloudError, CloudTransportError, CloudAuthError, Account
 from custom_components.smarttherm.protocol import inspect_frame, list_format, response_format
@@ -120,6 +121,34 @@ class ListRoomTests(unittest.TestCase):
         offline = decode_list_room({**self.row, "online": False}, "02")
         self.assertFalse(offline.matches_room_celsius(21.4))
 
+    def test_type22_requires_the_verified_display_configuration(self):
+        row = {**self.row, "device_type": "22", "online": True, "disOnOff": "test-mode"}
+        signature = type22_display_signature(row)
+        self.assertNotEqual(signature, row["disOnOff"])
+        self.assertEqual(list_device_type(22), "22")
+        for marker in (None, type22_display_signature({**row, "disOnOff": "other-mode"})):
+            with self.subTest(marker=marker), self.assertRaises(ProtocolError):
+                decode_list_room(row, "22", marker)
+        result = decode_list_room(row, "22", signature)
+        self.assertTrue(result.matches_room_celsius(21.4))
+        self.assertFalse(result.matches_room_celsius(25.0))
+        self.assertIsNone(result.target)
+        self.assertIsNone(result.heating)
+
+    def test_type22_stops_on_unit_conflicts_and_missing_evidence(self):
+        row = {**self.row, "device_type": "22", "online": True, "disOnOff": "test-mode"}
+        signature = type22_display_signature(row)
+        for key in ("online", "disOnOff", "inside_temparature"):
+            with self.subTest(missing=key), self.assertRaises(ProtocolError):
+                decode_list_room({k: v for k, v in row.items() if k != key}, "22", signature)
+        with self.assertRaises(ProtocolError):
+            decode_list_room({**row, "temp_unit": "°F"}, "22", signature)
+        offline = decode_list_room({**row, "online": False}, "22", signature)
+        self.assertFalse(offline.online)
+        self.assertIsNone(offline.room)
+        with self.assertRaises(ProtocolError):
+            decode_state({**BEAN, "device_type": "22"}, "fixture-1")
+
     def test_missing_and_unscaled_measurements_never_use_target(self):
         for value in (None, "", True, "21.4", 21.4, "9999", "-9999"):
             with self.subTest(value=value), self.assertRaises(ProtocolError):
@@ -150,6 +179,25 @@ class ListRoomTests(unittest.TestCase):
 
 
 class CloudListTests(unittest.IsolatedAsyncioTestCase):
+    async def test_type22_frame_and_independent_list_measurement(self):
+        row = {"device_id": "selected-fixture", "device_type": "22", "online": True,
+               "disOnOff": "test-mode", "inside_temparature": "218", "current_temprature": "245"}
+        raw_status = b"##3C7" + b"0" * 55
+        session = FakeSession([fixture({"devices": [row]}), (raw_status, 200),
+                               fixture({"devices": [row]}),
+                               fixture({"devices": [{**row, "inside_temparature": "219"}]})])
+        client = CloudClient(session)
+        account = Account("test", "fixture")
+        device, = await client.devices(account)
+        status = await client.status_payload(account, device.device_id)
+        self.assertEqual(response_format(status), "## frame (60 chars)")
+        signature = type22_display_signature(device.fields)
+        first = await client.list_room(account, device.device_id, "22", signature)
+        self.assertTrue(first.matches_room_celsius(21.8))
+        self.assertEqual((await client.list_room(account, device.device_id, "22", signature)).room, 21.9)
+        self.assertEqual([url.rsplit("/", 1)[1] for url, _ in session.calls],
+                         ["getDeviceListNew", "getDeviceStatus", "getDeviceListNew", "getDeviceListNew"])
+
     async def test_polls_fresh_selected_id_only(self):
         first = {"device_id": "first-fixture", "device_type": "02", "inside_temparature": "290"}
         chosen = {"device_id": "chosen-fixture", "device_type": "02", "inside_temparature": "214"}
