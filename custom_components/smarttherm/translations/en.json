@@ -12,5 +12,24 @@
     },
     "error": {"invalid_auth": "Authentication rejected.", "cannot_connect": "The secure HTTPS request failed.", "unsupported_protocol": "The server returned a format SmartTherm could not read.", "room_mismatch": "The values differ. Refresh the SmartTherm app and enter the measured room temperature in °C.", "wrong_account": "Use the SmartTherm account that originally added this thermostat.", "unverified_reading": "The current reading and unit could not be verified for this thermostat."},
     "abort": {"already_configured": "This device is already configured.", "no_devices": "No selectable thermostat found.", "authentication_expired": "Authentication expired. Restart setup.", "not_online": "The thermostat is offline.", "list_unavailable": "A fresh room reading for the selected thermostat could not be verified.", "unknown_format": "The reported fields could not establish the room temperature.\n\nStatus response `{status_format}`\n\nDevice list `{list_format}`", "not_cloud_entry": "Sign-in is available for cloud thermostats.", "no_list_source": "Reconfirmation is available for sensors configured from the device list.", "account_unavailable": "The associated SmartTherm account is unavailable. Add the thermostat from the integration."}
+  },
+  "entity": {
+    "sensor": {
+      "type22_mode": {
+        "name": "Operating mode",
+        "state": {
+          "schedule": "Schedule",
+          "temporary_manual": "Temporary manual",
+          "all_day": "All day",
+          "boost": "Boost",
+          "off": "Off",
+          "manual": "Manual",
+          "holiday": "Holiday",
+          "off_boost": "Off with boost",
+          "schedule_boost": "Schedule with boost",
+          "manual_boost": "Manual with boost"
+        }
+      }
+    }
   }
 }
