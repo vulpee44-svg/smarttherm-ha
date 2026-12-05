@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.1.3-alpha
+
+- Discover supported online devices across the vendor's paginated list. Additional thermostats can use the existing account and retain their own Celsius confirmation.
+- Renew an expired session through Home Assistant reauthentication. Reconfirm a list reading in the same entry when the display configuration changes. Existing entity IDs remain stable.
+- Retry transient HTTPS reads with bounded exponential backoff and report distinct validation failures.
+- Validate partial and concatenated ASCII frame envelopes while keeping unknown payloads opaque.
+- Update DEMO temperature attributes for newer Home Assistant climate entities. Add synthetic HTTPS and native Home Assistant tests, installation instructions and protocol evidence.
+
+## 0.1.2-alpha
+
+Added guarded type 22 room-temperature monitoring from the device list after comparison with the official app. The list source exposes room temperature and reported online status. [Release](https://github.com/vulpee44-svg/smarttherm-ha/releases/tag/v0.1.2-alpha)
+
+## 0.1.1-alpha
+
+Added structural status diagnostics and guarded room-temperature readings for supported device lists. [Release](https://github.com/vulpee44-svg/smarttherm-ha/releases/tag/v0.1.1-alpha)
+
+## 0.1.0-alpha
+
+Published the supplied prototype with a simulated climate entity, experimental HTTPS read-only cloud access, Marketplace/HACS metadata and MIT licensing for original project code. [Release](https://github.com/vulpee44-svg/smarttherm-ha/releases/tag/v0.1.0-alpha)

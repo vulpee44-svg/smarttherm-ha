@@ -1,2 +1,3 @@
 # Offline unit-test dependency; Home Assistant supplies aiohttp at runtime.
 aiohttp==3.14.5
+trustme==1.2.1

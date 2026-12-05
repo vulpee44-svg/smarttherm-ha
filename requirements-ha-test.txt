@@ -1,0 +1,2 @@
+# A Linux test harness with a pinned Home Assistant Core dependency.
+pytest-homeassistant-custom-component==0.13.375
