@@ -17,6 +17,11 @@ class State:
     heating: bool | None
     online: bool
 
+    def matches_room_celsius(self, reference):
+        """Compare an independent numeric app reading at the reported precision."""
+        return (self.online and self.room is not None and type(reference) in (float, int)
+                and self.room == reference)
+
 
 def temperature_dc(value, lo, hi):
     if isinstance(value, bool) or not isinstance(value, (str, int)):
@@ -25,6 +30,47 @@ def temperature_dc(value, lo, hi):
         return None
     n = int(value) / 10
     return n if lo <= n <= hi else None
+
+
+LIST_READING_FIELDS = (
+    "device_type", "online", "disOnOff", "temperature_unit", "temp_unit",
+    "inside_temparature",
+)
+
+
+def list_device_type(value):
+    """Canonical code for the two thermostat types supported by this integration."""
+    if type(value) not in (int, str) or str(value) not in {"1", "2", "01", "02"}:
+        raise ProtocolError("unsupported_device_type")
+    return str(value).zfill(2)
+
+
+def decode_list_room(fields, expected_type):
+    """Read the selected member of a fresh online-filtered device list.
+
+    The calling flow independently confirms the scale and Celsius reading before
+    enabling this source for a device. Other fields have no verified meaning here.
+    """
+    if list_device_type(fields.get("device_type")) != expected_type:
+        raise ProtocolError("unexpected_device_type")
+    if "online" in fields:
+        online = fields["online"]
+        if type(online) not in (int, str, bool) or online not in (0, 1, "0", "1"):
+            raise ProtocolError("unknown_availability")
+        if online in (0, "0"):
+            return State(None, None, None, None, False)
+    flags = fields.get("disOnOff")
+    if flags not in (None, ""):
+        if not isinstance(flags, str) or not re.fullmatch(r"[0-9a-fA-F]{2}", flags) or int(flags, 16) & 8:
+            raise ProtocolError("unknown_or_non_celsius_unit")
+    for key in ("temperature_unit", "temp_unit"):
+        unit = fields.get(key)
+        if unit not in (None, "") and (not isinstance(unit, str) or unit.strip().casefold() not in ("c", "°c", "celsius")):
+            raise ProtocolError("unknown_or_non_celsius_unit")
+    room = temperature_dc(fields.get("inside_temparature"), -40, 80)
+    if room is None:
+        raise ProtocolError("unknown_room_temperature")
+    return State(room, None, None, None, True)
 
 
 def decode_state(data, expected_id):

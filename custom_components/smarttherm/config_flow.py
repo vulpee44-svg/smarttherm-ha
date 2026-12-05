@@ -6,13 +6,16 @@ from homeassistant import config_entries
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import CloudClient, CloudError, CloudAuthError
-from .const import DOMAIN, MODE_DEMO, MODE_CLOUD
-from .model import ProtocolError
+from .const import DOMAIN, MODE_DEMO, MODE_CLOUD, SOURCE_LIST
+from .model import ProtocolError, decode_list_room, decode_state, list_device_type
+from .protocol import response_format
 
 class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
     _account = None
     _devices = None
+    _chosen = None
+    _status_format = ""
 
     async def async_step_user(self, user_input=None):
         if user_input is not None:
@@ -59,7 +62,7 @@ class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_abort(reason="no_devices")
             client = CloudClient(async_get_clientsession(self.hass))
             try:
-                await client.state(self._account, chosen.device_id)
+                status = await client.status_payload(self._account, chosen.device_id)
             except CloudAuthError:
                 return self.async_abort(reason="authentication_expired")
             except CloudError:
@@ -67,14 +70,68 @@ class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             except ProtocolError:
                 errors["base"] = "unsupported_protocol"
             else:
-                key = hashlib.sha256(f"{self._account.user_id}:{chosen.device_id}".encode()).hexdigest()
-                await self.async_set_unique_id(key)
-                self._abort_if_unique_id_configured()
-                data = {"mode": MODE_CLOUD, "user_id": self._account.user_id,
-                        "token": self._account.token, "device_id": chosen.device_id, "name": chosen.name}
-                self._account = None
-                self._devices = None
-                return self.async_create_entry(title=chosen.name + " (read-only)", data=data)
+                self._chosen = chosen
+                self._status_format = response_format(status)
+                try:
+                    decode_state(status, chosen.device_id)
+                except ProtocolError:
+                    return await self._check_list_source(status)
+                return await self._finish_device({})
         # Names only in the label; identifier is the selection value.
         choices = {d.device_id: f"{d.name} [{i+1}]" for i, d in enumerate(self._devices)}
         return self.async_show_form(step_id="device", errors=errors, data_schema=vol.Schema({vol.Required("device_id"): vol.In(choices)}))
+
+    def _format_details(self):
+        return {"status_format": self._status_format, "list_format": self._chosen.format_summary}
+
+    async def _check_list_source(self, status):
+        # A conflicting identity or an explicit, unvalidated state must stop setup.
+        if isinstance(status, dict) and "device_id" in status:
+            if (str(status["device_id"]) != self._chosen.device_id
+                    or {"inside_temparature", "disOnOff", "work_mode", "online"}.intersection(status)):
+                return self.async_abort(reason="unknown_format", description_placeholders=self._format_details())
+        try:
+            device_type = list_device_type(self._chosen.fields.get("device_type"))
+            reading = decode_list_room(self._chosen.fields, device_type)
+        except ProtocolError:
+            return self.async_abort(reason="unknown_format", description_placeholders=self._format_details())
+        if not reading.online:
+            return self.async_abort(reason="not_online")
+        return await self.async_step_confirm_room()
+
+    async def async_step_confirm_room(self, user_input=None):
+        """Check the room reading against the app before using this source."""
+        errors = {}
+        if user_input is not None:
+            client = CloudClient(async_get_clientsession(self.hass))
+            device_type = list_device_type(self._chosen.fields["device_type"])
+            try:
+                reading = await client.list_room(self._account, self._chosen.device_id, device_type)
+            except CloudAuthError:
+                return self.async_abort(reason="authentication_expired")
+            except CloudError:
+                errors["base"] = "cannot_connect"
+            except ProtocolError:
+                return self.async_abort(reason="list_unavailable")
+            else:
+                if not reading.online:
+                    return self.async_abort(reason="not_online")
+                if reading.matches_room_celsius(user_input["room_temperature"]):
+                    return await self._finish_device({"source": SOURCE_LIST, "list_device_type": device_type})
+                errors["base"] = "room_mismatch"
+        return self.async_show_form(
+            step_id="confirm_room", errors=errors, description_placeholders=self._format_details(),
+            data_schema=vol.Schema({vol.Required("room_temperature"): selector.NumberSelector(
+                selector.NumberSelectorConfig(min=-40, max=80, step=0.1, mode=selector.NumberSelectorMode.BOX,
+                                              unit_of_measurement="°C"))}),
+        )
+
+    async def _finish_device(self, source_data):
+        chosen = self._chosen
+        key = hashlib.sha256(f"{self._account.user_id}:{chosen.device_id}".encode()).hexdigest()
+        await self.async_set_unique_id(key)
+        self._abort_if_unique_id_configured()
+        data = {"mode": MODE_CLOUD, "user_id": self._account.user_id, "token": self._account.token,
+                "device_id": chosen.device_id, "name": chosen.name, **source_data}
+        self._account = self._devices = self._chosen = None
+        return self.async_create_entry(title=chosen.name + " (read-only)", data=data)

@@ -4,8 +4,8 @@ import json
 from dataclasses import dataclass, field
 import aiohttp
 from .const import API_ORIGIN
-from .model import ProtocolError, decode_state
-from .protocol import inspect_frame
+from .model import LIST_READING_FIELDS, ProtocolError, decode_list_room, decode_state
+from .protocol import list_format
 
 class CloudError(Exception):
     pass
@@ -23,6 +23,8 @@ class Account:
 class Device:
     device_id: str
     name: str
+    fields: dict = field(default_factory=dict, repr=False, compare=False)
+    format_summary: str = field(default="", repr=False, compare=False)
 
 # Restrict every request to these three endpoints. No write APIs exist in this version.
 READ_ENDPOINTS = frozenset({"login", "getDeviceListNew", "getDeviceStatus"})
@@ -53,12 +55,12 @@ class CloudClient:
                     text = payload.decode("utf-8").strip()
                 except UnicodeError:
                     raise ProtocolError("unsupported_response") from None
-                if text.startswith("##"):
-                    inspect_frame(text)
-                    raise ProtocolError("raw_frame_requires_validation")
                 try:
                     return json.loads(text)
-                except ValueError:
+                except (ValueError, RecursionError):
+                    if endpoint == "getDeviceStatus":
+                        # Only the shape is used for an unknown status response.
+                        return text
                     raise ProtocolError("unsupported_response") from None
         except (aiohttp.ClientError, asyncio.TimeoutError):
             # Never include raw exceptions/URLs/response bodies in logs or UI.
@@ -100,9 +102,20 @@ class CloudClient:
                 raise ProtocolError("duplicate_device_id")
             seen.add(did)
             name = item.get("device_name")
-            devices.append(Device(did, name if isinstance(name, str) and name.strip() else "SmartTherm"))
+            fields = {key: item[key] for key in LIST_READING_FIELDS if key in item}
+            label = name if isinstance(name, str) and name.strip() else "SmartTherm"
+            devices.append(Device(did, label, fields, list_format(item)))
         return devices
 
+    async def status_payload(self, account, device_id):
+        return await self._post("getDeviceStatus", {**self._auth(account), "device_id": device_id})
+
     async def state(self, account, device_id):
-        result = await self._post("getDeviceStatus", {**self._auth(account), "device_id": device_id})
-        return decode_state(result, device_id)
+        return decode_state(await self.status_payload(account, device_id), device_id)
+
+    async def list_room(self, account, device_id, expected_type):
+        for device in await self.devices(account):
+            if device.device_id == device_id:
+                return decode_list_room(device.fields, expected_type)
+        # A first page of online devices cannot establish why a device is absent.
+        raise ProtocolError("missing_from_online_list")

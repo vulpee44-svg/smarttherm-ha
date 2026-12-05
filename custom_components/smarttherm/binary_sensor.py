@@ -5,8 +5,10 @@ from .entity import SmartThermEntity
 
 async def async_setup_entry(hass, entry, async_add_entities):
     coordinator, _ = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities([SmartThermBinarySensor(coordinator, entry, key, name) for key, name in (
-        ("heating", "Reported heating request"), ("online", "Reported online"))])
+    sensors = [("online", "Reported online")]
+    if not coordinator.list_type:
+        sensors.append(("heating", "Reported heating request"))
+    async_add_entities([SmartThermBinarySensor(coordinator, entry, key, name) for key, name in sensors])
 
 class SmartThermBinarySensor(SmartThermEntity, BinarySensorEntity):
     def __init__(self, coordinator, entry, key, name):
