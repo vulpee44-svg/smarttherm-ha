@@ -13,6 +13,20 @@
     "error": {"invalid_auth": "Autentificare respinsă.", "cannot_connect": "Conexiunea HTTPS a eșuat.", "unsupported_protocol": "Serverul a returnat un format pe care integrarea nu l-a putut citi.", "room_mismatch": "Valorile diferă. Actualizează aplicația SmartTherm și introdu temperatura măsurată în cameră, în °C.", "wrong_account": "Folosește contul SmartTherm cu care ai adăugat acest termostat.", "unverified_reading": "Citirea curentă și unitatea termostatului nu au putut fi verificate."},
     "abort": {"already_configured": "Dispozitivul este deja configurat.", "no_devices": "Nu am găsit un termostat disponibil pentru selecție.", "authentication_expired": "Autentificarea a expirat. Reia configurarea.", "not_online": "Termostatul este offline.", "list_unavailable": "Nu am putut verifica o citire nouă pentru termostatul selectat.", "unknown_format": "Câmpurile primite nu permit identificarea temperaturii camerei.\n\nFormatul răspunsului de stare este `{status_format}`\n\nLista de dispozitive conține `{list_format}`", "not_cloud_entry": "Autentificarea este disponibilă pentru termostatele Cloud.", "no_list_source": "Reverificarea este disponibilă pentru senzorii configurați din lista de dispozitive.", "account_unavailable": "Contul SmartTherm asociat nu mai este disponibil. Adaugă termostatul prin integrare."}
   },
+  "services": {
+    "check_status_replies": {
+      "name": "Verifică răspunsurile de stare",
+      "description": "Trimite două cereri de citire către un termostat de tip 22 și compară identificatorii răspunsurilor. Rezultatul conține doar numărători și un indicator de repetare.",
+      "fields": {
+        "config_entry_id": {"name": "Termostat SmartTherm", "description": "Alege intrarea Cloud a termostatului."}
+      }
+    }
+  },
+  "exceptions": {
+    "select_type22": {"message": "Alege o intrare SmartTherm Cloud activă pentru un termostat de tip 22."},
+    "check_auth": {"message": "Autentifică-te din nou în contul SmartTherm existent."},
+    "check_unavailable": {"message": "Disponibilitatea termostatului și configurarea în °C nu au putut fi verificate."}
+  },
   "entity": {
     "sensor": {
       "type22_mode": {

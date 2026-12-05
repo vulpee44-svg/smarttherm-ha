@@ -13,6 +13,20 @@
     "error": {"invalid_auth": "Authentication rejected.", "cannot_connect": "The secure HTTPS request failed.", "unsupported_protocol": "The server returned a format SmartTherm could not read.", "room_mismatch": "The values differ. Refresh the SmartTherm app and enter the measured room temperature in °C.", "wrong_account": "Use the SmartTherm account that originally added this thermostat.", "unverified_reading": "The current reading and unit could not be verified for this thermostat."},
     "abort": {"already_configured": "This device is already configured.", "no_devices": "No selectable thermostat found.", "authentication_expired": "Authentication expired. Restart setup.", "not_online": "The thermostat is offline.", "list_unavailable": "A fresh room reading for the selected thermostat could not be verified.", "unknown_format": "The reported fields could not establish the room temperature.\n\nStatus response `{status_format}`\n\nDevice list `{list_format}`", "not_cloud_entry": "Sign-in is available for cloud thermostats.", "no_list_source": "Reconfirmation is available for sensors configured from the device list.", "account_unavailable": "The associated SmartTherm account is unavailable. Add the thermostat from the integration."}
   },
+  "services": {
+    "check_status_replies": {
+      "name": "Check thermostat status replies",
+      "description": "Send two read-only status requests to a type 22 thermostat and compare the reply identifiers. Returns counts and a repeated-reference indicator.",
+      "fields": {
+        "config_entry_id": {"name": "SmartTherm entry", "description": "Select the Cloud entry for the thermostat."}
+      }
+    }
+  },
+  "exceptions": {
+    "select_type22": {"message": "Select a loaded type 22 SmartTherm Cloud entry."},
+    "check_auth": {"message": "Sign in again to the existing SmartTherm account."},
+    "check_unavailable": {"message": "The online thermostat and its Celsius configuration could not be verified."}
+  },
   "entity": {
     "sensor": {
       "type22_mode": {
