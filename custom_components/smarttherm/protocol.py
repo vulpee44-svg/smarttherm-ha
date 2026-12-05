@@ -2,7 +2,7 @@
 import json
 import re
 
-from .model import ProtocolError
+from .model import ProtocolError, with_type22_settings
 
 
 _HEX_LENGTH = re.compile(r"[0-9A-Fa-f]{2}")
@@ -47,6 +47,18 @@ def type22_status_fields(payload, device_id):
             if _HEX_LENGTH.fullmatch(encoded):
                 fields[key] = int(encoded, 16) * 5
     return fields
+
+
+def type22_status_reply_id(payload, device_id, room):
+    """Read the app's return reference only from a usable, device-matched Celsius status."""
+    fields = type22_status_fields(payload, device_id)
+    if fields is None or not {"current_temprature", "autoTemp"} <= fields.keys():
+        return None
+    settings = with_type22_settings(room, fields, "device_status")
+    if settings.mode is None or settings.heating is None or (settings.mode != "off" and settings.target is None):
+        return None
+    reference = payload[56:60]
+    return reference.lower() if re.fullmatch(r"[a-fA-F0-9]{4}", reference) else None
 
 
 class FrameReader:

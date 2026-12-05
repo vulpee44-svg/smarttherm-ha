@@ -4,6 +4,38 @@ from .api import CloudError
 from .const import DOMAIN, MODE_DEMO, cloud_unique_id
 from .model import ProtocolError, list_device_type
 
+
+async def async_setup(hass, config):
+    """Register the read-only, on-demand thermostat status check."""
+    import voluptuous as vol
+    from homeassistant.core import SupportsResponse
+    from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
+    from homeassistant.helpers import config_validation as cv
+    from homeassistant.helpers.service import async_register_admin_service
+    from .api import CloudAuthError
+
+    async def check_status_replies(call):
+        active = hass.data.get(DOMAIN, {}).get(call.data["config_entry_id"])
+        if not active or active[0].list_type != "22" or active[0].demo:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="select_type22")
+        coordinator, _ = active
+        try:
+            return await coordinator.client.check_status_replies(
+                coordinator.account, coordinator.device_id, coordinator.list_display_signature
+            )
+        except CloudAuthError:
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="check_auth") from None
+        except (CloudError, ProtocolError):
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="check_unavailable") from None
+
+    async_register_admin_service(
+        hass, DOMAIN, "check_status_replies", check_status_replies,
+        schema=vol.Schema({vol.Required("config_entry_id"): cv.string}),
+        supports_response=SupportsResponse.ONLY,
+    )
+    return True
+
+
 async def async_setup_entry(hass, entry):
     from homeassistant.const import Platform
     from .coordinator import SmartThermCoordinator

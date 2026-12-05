@@ -1,6 +1,7 @@
 """Experimental cloud adapter: HTTPS only, reads only, no raw response logging."""
 import asyncio
 import json
+import secrets
 from dataclasses import dataclass, field
 import aiohttp
 from .const import API_ORIGIN
@@ -8,7 +9,7 @@ from .model import (
     LIST_READING_FIELDS, TYPE22_SETTINGS_FIELDS, ProtocolError, decode_list_room, decode_state,
     with_type22_settings,
 )
-from .protocol import list_format, type22_status_fields
+from .protocol import list_format, type22_status_fields, type22_status_reply_id
 
 class CloudError(Exception):
     pass
@@ -122,8 +123,44 @@ class CloudClient:
                 return item
         raise ProtocolError("missing_from_online_list")
 
-    async def status_payload(self, account, device_id):
-        return await self._post("getDeviceStatus", {**self._auth(account), "device_id": device_id})
+    async def status_payload(self, account, device_id, *, message_id=None):
+        data = {**self._auth(account), "device_id": device_id}
+        if message_id is not None:
+            data["messageId"] = message_id
+        return await self._post("getDeviceStatus", data)
+
+    async def check_status_replies(self, account, device_id, display_signature):
+        """Check two tagged status reads on demand. Only aggregate counts leave the client."""
+        device = await self.device(account, device_id)
+        room = decode_list_room(device.fields, "22", display_signature)
+        if not room.online:
+            raise ProtocolError("missing_from_online_list")
+
+        # The type 22 app uses this four-digit hexadecimal range for request IDs.
+        requests = secrets.SystemRandom().sample(range(4100, 32767), 2)
+        replies = []
+        matches = 0
+        transport_errors = 0
+        for number in requests:
+            reference = format(number, "04x")
+            try:
+                payload = await self.status_payload(account, device_id, message_id=reference)
+                reply = type22_status_reply_id(payload, device_id, room)
+            except CloudTransportError:
+                transport_errors += 1
+                continue
+            except ProtocolError:
+                continue
+            if reply is not None:
+                replies.append(reply)
+                matches += int(reply == reference)
+        return {
+            "requests_sent": len(requests),
+            "valid_status_replies": len(replies),
+            "matching_request_ids": matches,
+            "repeated_reply_id": replies[0] == replies[1] if len(replies) == 2 else None,
+            "transport_errors": transport_errors,
+        }
 
     async def state(self, account, device_id):
         return decode_state(await self.status_payload(account, device_id), device_id)

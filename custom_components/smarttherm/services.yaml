@@ -1,0 +1,7 @@
+check_status_replies:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: smarttherm
