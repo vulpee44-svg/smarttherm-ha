@@ -9,12 +9,12 @@
 | 0.1.3-alpha unit and HTTPS integration suite | 50 passed | CPython 3.12.14, aiohttp 3.14.5 and trustme 1.2.1. An isolated server exercised real TLS sockets with fictional credentials. |
 | Candidate Python compilation and diff whitespace | Passed | Component and test files |
 | Public vendor HTTPS handshake | Hostname and certificate verified, TLS 1.2 | Unauthenticated handshake from the development workstation on 2026-12-05. No account data or application request was sent. |
-| Native Home Assistant integration suite | See the run for the exact revision | Five tests in the pinned Home Assistant Core 2026.10.4 Linux harness. The standalone 50-test result excludes these tests. |
-| Marketplace and HACS checks | See the run for the exact revision | The workflow runs hassfest and the HACS validator. A previous successful run identifies its own revision only. |
+| Native Home Assistant integration suite | 5 passed | Ubuntu with Home Assistant Core 2026.10.4. The standalone 50-test result excludes these five tests. |
+| Repository validation | hassfest and HACS passed | The same revision also passed the 50-test suite on Ubuntu and compiled successfully. |
 
 The unit and transport suite covers later pages, duplicate and malformed rows, interrupted enumeration, independent refreshes, identity, Celsius guards and invalid measurements. Frame tests exercise every split of a synthetic sequence, byte-by-byte delivery, maximum length, invalid hex, truncation, cleanup and opaque types. TLS tests cover a valid certificate, a rejected certificate before application data is received, and a redirect that is never followed. [GitHub validation runs](https://github.com/vulpee44-svg/smarttherm-ha/actions)
 
-The native suite exercises DEMO services, the Cloud entity registry, app-based reconfirmation, account isolation during reauthentication, retry delays and discovery of a second synthetic device. A clean runner can reproduce it separately from the standalone suite.
+The native suite exercised DEMO services, the Cloud entity registry, app-based reconfirmation, account isolation during reauthentication, retry delays and discovery of a second synthetic device. The first runner attempt stopped in test-fixture setup. After enabling asynchronous fixture handling, all five tests executed and passed. [Completed four-job validation for the tested code](https://github.com/vulpee44-svg/smarttherm-ha/actions/runs/47578409469)
 
 ```sh
 python -m pip install -r requirements-dev.txt
