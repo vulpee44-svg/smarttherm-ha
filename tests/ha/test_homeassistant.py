@@ -1,5 +1,5 @@
 """Use real Home Assistant config flows, registries, services and coordinator scheduling."""
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant import config_entries
@@ -12,6 +12,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.smarttherm.api import CloudClient, CloudTransportError
 from custom_components.smarttherm.const import DOMAIN, MODE_CLOUD, MODE_DEMO, SOURCE_LIST, cloud_unique_id
 from custom_components.smarttherm.model import type22_display_signature
+from custom_components.smarttherm.control_transport import Device, Snapshot
+from custom_components.smarttherm.model import State
 
 
 pytestmark = [pytest.mark.asyncio, pytest.mark.usefixtures("enable_custom_integrations")]
@@ -227,3 +229,44 @@ async def test_other_account_devices_discovered_without_another_login(hass, clou
     assert set(entities(hass, done["result"])) == {"room", "online", "mode", "target", "heating"}
     assert done["result"].unique_id == cloud_unique_id("example-account", "bravo")
     assert "login" not in cloud.endpoints
+
+
+async def test_controls_require_own_registry_device_and_current_manual_target(hass, cloud):
+    entry = cloud_entry(hass, account="42")
+    other = cloud_entry(hass, "bravo", account="42")
+    cloud.devices.append(row("bravo"))
+    cloud.devices[0].update(work_mode="5", current_temprature="205", autoTemp="180", th_work="0")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    if other.state is config_entries.ConfigEntryState.NOT_LOADED:
+        assert await hass.config_entries.async_setup(other.entry_id)
+    registry = er.async_get(hass)
+    own_id = registry.async_get(entities(hass, entry)["room"]).device_id
+    other_id = registry.async_get(entities(hass, other)["room"]).device_id
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["step_id"] == "identify"
+    configure = hass.config_entries.options.async_configure
+    for incorrect in (other_id, "climate.example", "0" * 32):
+        form = await configure(flow["flow_id"], {"ha_device_id": incorrect})
+        assert form["errors"] == {"ha_device_id": "wrong_device"}
+    form = await configure(flow["flow_id"], {"ha_device_id": own_id})
+    assert form["step_id"] == "verify"
+    reading = Snapshot(State(17.2, 20.5, "manual", False, True, "device_status"), "1234", 20.5, 18)
+    with patch.object(Device, "read", new=AsyncMock(return_value=reading)), patch.object(Device, "send") as send:
+        form = await configure(flow["flow_id"], {"manual_target": 19.5})
+        assert form["errors"] == {"manual_target": "reading_mismatch"}
+        done = await configure(flow["flow_id"], {"manual_target": 20.5})
+        assert done["type"] is FlowResultType.CREATE_ENTRY
+        await hass.async_block_till_done()
+        assert entry.options["controls"]["device"] == own_id
+        assert "controls" not in other.options
+        climate_id = entities(hass, entry)["type22_controls"]
+        assert hass.states.get(climate_id).attributes["hvac_modes"] == ["auto", "heat", "off"]
+        assert "type22_controls" not in entities(hass, other)
+        send.assert_not_called()
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    confirm = await configure(flow["flow_id"], {"next_step_id": "disable"})
+    assert confirm["step_id"] == "disable"
+    await configure(flow["flow_id"], {})
+    await hass.async_block_till_done()
+    assert "controls" not in entry.options

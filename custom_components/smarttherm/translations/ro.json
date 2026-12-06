@@ -2,8 +2,8 @@
   "config": {
     "flow_title": "{name}",
     "step": {
-      "user": {"title": "SmartTherm", "description": "DEMO nu comunică cu niciun dispozitiv. Cloud este experimental, numai pentru citire, și necesită HTTPS verificat.", "data": {"mode": "Mod de conectare"}},
-      "login": {"title": "Cont SmartTherm", "description": "Folosește contul din aplicație. Integrarea nu salvează parola. Dacă instalarea reușește, tokenul este salvat în Home Assistant. Fără HTTP și fără control real.", "data": {"email": "Email", "password": "Parolă"}},
+      "user": {"title": "SmartTherm", "description": "DEMO simulează un termostat. Cloud citește termostatul prin HTTPS. Pentru termostatele compatibile de tip 22 poți activa comenzile după configurare.", "data": {"mode": "Mod de conectare"}},
+      "login": {"title": "Cont SmartTherm", "description": "Autentifică-te cu același cont pe care îl folosești în aplicația SmartTherm. Home Assistant păstrează tokenul de sesiune după configurare și elimină parola.", "data": {"email": "Email", "password": "Parolă"}},
       "device": {"title": "Selectează termostatul", "description": "Alege un termostat din lista dispozitivelor online din contul tău. Home Assistant îi va citi starea.", "data": {"device_id": "Termostat"}},
       "confirm_room": {"title": "Verifică temperatura camerei", "description": "Introdu temperatura măsurată în cameră pe care o arată acum aplicația SmartTherm, în °C. Home Assistant o compară cu o citire nouă din lista de dispozitive.\n\nFormatul răspunsului de stare este `{status_format}`\n\nLista de dispozitive conține `{list_format}`", "data": {"room_temperature": "Temperatura camerei din aplicația SmartTherm"}},
       "confirm_discovery": {"title": "Adaugă termostatul descoperit", "description": "Home Assistant a găsit {name} în contul tău SmartTherm. Continuă pentru a-i verifica senzorii."},
@@ -12,6 +12,50 @@
     },
     "error": {"invalid_auth": "Autentificare respinsă.", "cannot_connect": "Conexiunea HTTPS a eșuat.", "unsupported_protocol": "Serverul a returnat un format pe care integrarea nu l-a putut citi.", "room_mismatch": "Valorile diferă. Actualizează aplicația SmartTherm și introdu temperatura măsurată în cameră, în °C.", "wrong_account": "Folosește contul SmartTherm cu care ai adăugat acest termostat.", "unverified_reading": "Citirea curentă și unitatea termostatului nu au putut fi verificate."},
     "abort": {"already_configured": "Dispozitivul este deja configurat.", "no_devices": "Nu am găsit un termostat disponibil pentru selecție.", "authentication_expired": "Autentificarea a expirat. Reia configurarea.", "not_online": "Termostatul este offline.", "list_unavailable": "Nu am putut verifica o citire nouă pentru termostatul selectat.", "unknown_format": "Câmpurile primite nu permit identificarea temperaturii camerei.\n\nFormatul răspunsului de stare este `{status_format}`\n\nLista de dispozitive conține `{list_format}`", "not_cloud_entry": "Autentificarea este disponibilă pentru termostatele Cloud.", "no_list_source": "Reverificarea este disponibilă pentru senzorii configurați din lista de dispozitive.", "account_unavailable": "Contul SmartTherm asociat nu mai este disponibil. Adaugă termostatul prin integrare."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Comenzile termostatului",
+        "menu_options": {
+          "disable": "Dezactivează comenzile",
+          "reconcile": "Verifică o comandă neconfirmată"
+        }
+      },
+      "identify": {
+        "title": "Identifică termostatul tău",
+        "description": "Deschide Home Assistant în browser și mergi la Setări → Dispozitive și servicii → Dispozitive. Deschide termostatul SmartTherm. Copiază cele 32 de caractere de după `/config/devices/device/` din adresă și lipește-le mai jos. Alege dispozitivul asociat acestei intrări SmartTherm.",
+        "data": {
+          "ha_device_id": "ID-ul dispozitivului din Home Assistant"
+        }
+      },
+      "verify": {
+        "title": "Confirmă temperatura setată în Manual",
+        "description": "Selectează Manual pe {name} sau în aplicația SmartTherm. Actualizează aplicația și introdu temperatura țintă afișată în °C. Home Assistant citește termostatul pentru a verifica valoarea. După confirmare poți selecta modul dorit.",
+        "data": {
+          "manual_target": "Temperatura țintă în Manual (°C)"
+        }
+      },
+      "disable": {
+        "title": "Dezactivezi comenzile pentru acest termostat?",
+        "description": "Home Assistant va continua să afișeze valorile senzorilor. Termostatul își păstrează modul și temperatura setată."
+      },
+      "reconcile": {
+        "title": "Verifică starea termostatului",
+        "description": "Home Assistant citește de două ori modul și temperatura țintă pentru a clarifica starea comenzii. Apoi poți alege o setare nouă."
+      }
+    },
+    "error": {
+      "wrong_device": "Deschide dispozitivul asociat acestei intrări SmartTherm și copiază ID-ul său de 32 de caractere din Home Assistant.",
+      "reading_mismatch": "Verifică dacă termostatul este online, deblocat, în modul Manual și afișează °C. Actualizează aplicația și introdu temperatura țintă în trepte de 0,5 °C."
+    },
+    "abort": {
+      "companion_active": "Există deja o integrare de comandă SmartTherm pentru acest termostat.",
+      "unsupported_source": "Alege o intrare Cloud activă pentru un termostat compatibil de tip 22, cu citiri verificate în °C.",
+      "nothing_pending": "Nu există nicio comandă neconfirmată de verificat.",
+      "read_failed": "Cele două citiri nu au putut fi confirmate. Verifică termostatul și încearcă din nou.",
+      "reconciled": "Termostatul a confirmat modul și temperatura țintă. Poți folosi din nou comenzile."
+    }
   },
   "services": {
     "check_status_replies": {
@@ -28,6 +72,7 @@
     "check_unavailable": {"message": "Disponibilitatea termostatului și configurarea în °C nu au putut fi verificate."}
   },
   "entity": {
+    "climate": {"cloud_thermostat": {"name": "Termostat"}},
     "sensor": {
       "type22_mode": {
         "name": "Mod de funcționare",

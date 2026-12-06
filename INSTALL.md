@@ -6,7 +6,9 @@
 2. Open the custom repository link, or use **Settings → Marketplace → Add from link**. In standalone HACS use **Custom repositories**, enter the repository URL and select **Integration**. [Open SmartTherm in your instance](https://my.home-assistant.io/redirect/hacs_repository/?owner=vulpee44-svg&repository=smarttherm-ha&category=integration) · [Repository URL](https://github.com/vulpee44-svg/smarttherm-ha)
 3. Enable pre-releases. In native Marketplace, enable the repository device's **Pre-release** entity if disabled, then turn on the switch. Use the version selector to choose a published tag. Match the displayed version to the public release page. [Published versions](https://github.com/vulpee44-svg/smarttherm-ha/releases)
 4. Install and follow any Home Assistant restart prompt at a suitable time. A Core restart temporarily interrupts automations. For an existing installation, keep the current SmartTherm config entry to preserve its entity IDs and history.
-5. For a first installation, open **Settings → Devices & services → Add integration → SmartTherm (Experimental)**. Select **DEMO** for the local simulation or **Cloud** for read-only telemetry. Use HTTPS for the browser connection before entering your account credentials.
+5. For a first installation, open **Settings → Devices & services → Add integration → SmartTherm (Experimental)**. Select **DEMO** for the local simulation or **Cloud** to monitor your thermostat. Use HTTPS for the browser connection before entering your account credentials.
+
+To enable controls on a verified type 22 Cloud entry, copy the local device ID and confirm the Manual setpoint in the entry's **Configure** dialog. Instructions are available in [English](README.md#enable-controls-for-your-thermostat) and [română](README.md#cum-introduci-id-ul-termostatului-tău). Each thermostat requires separate enrollment.
 
 Native Marketplace and standalone HACS have separate interfaces. This project uses the custom repository distribution route. [Home Assistant integration publishing guide](https://contributors.home-assistant.io/marketplace/guides/integrations/) · [Required repository structure](https://contributors.home-assistant.io/marketplace/reference/repository-structure/) · [HACS integration requirements](https://www.hacs.xyz/docs/publish/integration/)
 
@@ -28,7 +30,9 @@ To roll back, choose the previous tag in Marketplace/HACS, or restore its compon
 | Only two entities on type 22 | Check the installed version and complete any requested Core restart. Starting in 0.1.4-alpha the existing type 22 entry gains three read-only entities for target temperature, operating mode and reported heating request. |
 | The target is blank | Off has no reported target. Unavailable, malformed, out-of-range or unit-conflicting data also leaves the target unknown. Open the mode and target entity details to see which cloud source supplied them. |
 | History graph is empty | Open the room sensor's history and check Recorder availability, exclusions and retention. New history starts when Recorder receives measurements. Unavailable intervals can appear as gaps. |
-| Heating controls appear | Check the entity's device before acting. The SmartTherm climate entity belongs to the DEMO simulation. |
+| Heating controls appear | The DEMO climate entity operates the simulation. A Cloud climate entity operates the thermostat explicitly enrolled under **Configure**. Open the device to see which entity you are using. |
+| Unconfirmed command | Check the current setting on your thermostat. Open the Cloud entry's **Configure → Check an unconfirmed command** to verify its state with two reads. |
+| Disable controls | Choose **Configure → Disable controls**. Monitoring continues. This setting does not change the thermostat's current operating mode. |
 
 Use the room sensor in a native Sensor or History Graph card. Entity IDs are assigned by the local Home Assistant instance. The last known value is available in History even when there is no current verified reading, subject to Recorder retention. [Home Assistant History Graph](https://www.home-assistant.io/dashboards/history-graph/)
 
