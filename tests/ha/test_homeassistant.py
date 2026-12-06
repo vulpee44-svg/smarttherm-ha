@@ -237,9 +237,10 @@ async def test_controls_require_own_registry_device_and_current_manual_target(ha
     other = cloud_entry(hass, "bravo", account="42")
     cloud.devices.append(row("bravo"))
     cloud.devices[0].update(work_mode="5", current_temprature="205", autoTemp="180", th_work="0")
-    for selected in (entry, other):
-        assert await hass.config_entries.async_setup(selected.entry_id)
+    assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
+    if other.state is config_entries.ConfigEntryState.NOT_LOADED:
+        assert await hass.config_entries.async_setup(other.entry_id)
     registry = dr.async_get(hass)
     own_id = registry.async_get_device(identifiers={(DOMAIN, entry.entry_id)}).id
     other_id = registry.async_get_device(identifiers={(DOMAIN, other.entry_id)}).id
