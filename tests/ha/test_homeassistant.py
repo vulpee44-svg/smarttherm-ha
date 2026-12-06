@@ -6,7 +6,6 @@ from homeassistant import config_entries
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -241,9 +240,9 @@ async def test_controls_require_own_registry_device_and_current_manual_target(ha
     await hass.async_block_till_done()
     if other.state is config_entries.ConfigEntryState.NOT_LOADED:
         assert await hass.config_entries.async_setup(other.entry_id)
-    registry = dr.async_get(hass)
-    own_id = registry.async_get_device(identifiers={(DOMAIN, entry.entry_id)}).id
-    other_id = registry.async_get_device(identifiers={(DOMAIN, other.entry_id)}).id
+    registry = er.async_get(hass)
+    own_id = registry.async_get(entities(hass, entry)["room"]).device_id
+    other_id = registry.async_get(entities(hass, other)["room"]).device_id
     flow = await hass.config_entries.options.async_init(entry.entry_id)
     assert flow["step_id"] == "identify"
     configure = hass.config_entries.options.async_configure
