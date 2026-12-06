@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.6-alpha
+
+- Add optional type 22 Cloud controls for Manual, Schedule, Off and setpoint adjustment. Existing entries continue monitoring until the owner enrolls their thermostat.
+- Add English and Romanian setup instructions. Each owner enters their own local Home Assistant device ID and verifies the Manual setpoint. Home Assistant checks the selected device and cloud entry before accepting commands.
+- Check both the device acknowledgement and fresh reported state after a command. An uncertain result is surfaced to the user and can be checked in the entry options.
+
 ## 0.1.5-alpha
 
 - Add an on-demand, read-only status check for configured type 22 thermostats. Compare two distinct HTTPS request identifiers with validated status replies and report only aggregate results.

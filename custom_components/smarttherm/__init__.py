@@ -42,7 +42,7 @@ async def async_setup_entry(hass, entry):
     coordinator = SmartThermCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     platforms = [Platform.SENSOR, Platform.BINARY_SENSOR]
-    if entry.data["mode"] == MODE_DEMO:
+    if entry.data["mode"] == MODE_DEMO or entry.options.get("controls"):
         platforms.append(Platform.CLIMATE)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = (coordinator, platforms)
     try:
@@ -88,3 +88,10 @@ async def async_unload_entry(hass, entry):
         hass.data[DOMAIN].pop(entry.entry_id)
         return True
     return False
+
+
+async def async_remove_entry(hass, entry):
+    """Discard locally remembered controls when the user removes the thermostat."""
+    from homeassistant.helpers.storage import Store
+
+    await Store(hass, 1, "smarttherm.controls." + entry.entry_id).async_remove()

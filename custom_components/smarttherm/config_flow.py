@@ -2,6 +2,7 @@
 from __future__ import annotations
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import Account, CloudClient, CloudError, CloudAuthError
@@ -20,6 +21,12 @@ ROOM_SCHEMA = vol.Schema({
 
 class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        from .control_options import ControlOptions
+        return ControlOptions()
     _account = None
     _devices = None
     _chosen = None
@@ -68,7 +75,7 @@ class SmartThermConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 return self.async_create_entry(title="SmartTherm DEMO", data={"mode": MODE_DEMO})
             return await self.async_step_login()
         return self.async_show_form(step_id="user", data_schema=vol.Schema({
-            vol.Required("mode", default=MODE_DEMO): vol.In({MODE_DEMO: "DEMO — no real device", MODE_CLOUD: "Cloud — experimental read-only"}),
+            vol.Required("mode", default=MODE_DEMO): vol.In({MODE_DEMO: "DEMO", MODE_CLOUD: "Cloud"}),
         }))
 
     async def async_step_login(self, user_input=None):

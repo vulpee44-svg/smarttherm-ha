@@ -1,4 +1,4 @@
-"""Native HA thermostat card; only registered for DEMO."""
+"""Native climate entities for DEMO and explicitly enrolled cloud devices."""
 from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature, HVACMode, HVACAction
 from homeassistant.const import ATTR_TEMPERATURE, UnitOfTemperature
 from homeassistant.exceptions import HomeAssistantError
@@ -9,6 +9,11 @@ async def async_setup_entry(hass, entry, async_add_entities):
     coordinator, _ = hass.data[DOMAIN][entry.entry_id]
     if coordinator.demo:
         async_add_entities([SmartThermClimate(coordinator, entry)])
+    elif entry.options.get("controls"):
+        from .cloud_climate import async_cloud_climate
+        thermostat = await async_cloud_climate(hass, entry, coordinator)
+        if thermostat is not None:
+            async_add_entities([thermostat])
 
 class SmartThermClimate(SmartThermEntity, ClimateEntity):
     _attr_name = "Thermostat DEMO"

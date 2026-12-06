@@ -2,8 +2,8 @@
   "config": {
     "flow_title": "{name}",
     "step": {
-      "user": {"title": "SmartTherm", "description": "DEMO does not connect to any device. Cloud mode is experimental and read-only; it requires working, verified HTTPS.", "data": {"mode": "Connection mode"}},
-      "login": {"title": "SmartTherm account", "description": "Enter the same account used in the SmartTherm app. Password is not saved by this integration. The token is saved in Home Assistant if setup succeeds. There is no HTTP fallback and no real device control.", "data": {"email": "Email", "password": "Password"}},
+      "user": {"title": "SmartTherm", "description": "DEMO simulates a thermostat. Cloud reads your thermostat over verified HTTPS. For supported type 22 thermostats, you can enable controls after setup.", "data": {"mode": "Connection mode"}},
+      "login": {"title": "SmartTherm account", "description": "Sign in with the account you use in the SmartTherm app. Home Assistant keeps the session token after setup and discards the password.", "data": {"email": "Email", "password": "Password"}},
       "device": {"title": "Select thermostat", "description": "Choose a thermostat from the online devices in your account. Home Assistant will read its status.", "data": {"device_id": "Thermostat"}},
       "confirm_room": {"title": "Verify the room temperature", "description": "Enter the measured room temperature currently shown in the SmartTherm app in °C. Home Assistant compares it with a fresh reading from the device list.\n\nStatus response `{status_format}`\n\nDevice list `{list_format}`", "data": {"room_temperature": "Room temperature in the SmartTherm app"}},
       "confirm_discovery": {"title": "Add discovered thermostat", "description": "Home Assistant found {name} in your SmartTherm account. Continue to verify its sensors."},
@@ -12,6 +12,50 @@
     },
     "error": {"invalid_auth": "Authentication rejected.", "cannot_connect": "The secure HTTPS request failed.", "unsupported_protocol": "The server returned a format SmartTherm could not read.", "room_mismatch": "The values differ. Refresh the SmartTherm app and enter the measured room temperature in °C.", "wrong_account": "Use the SmartTherm account that originally added this thermostat.", "unverified_reading": "The current reading and unit could not be verified for this thermostat."},
     "abort": {"already_configured": "This device is already configured.", "no_devices": "No selectable thermostat found.", "authentication_expired": "Authentication expired. Restart setup.", "not_online": "The thermostat is offline.", "list_unavailable": "A fresh room reading for the selected thermostat could not be verified.", "unknown_format": "The reported fields could not establish the room temperature.\n\nStatus response `{status_format}`\n\nDevice list `{list_format}`", "not_cloud_entry": "Sign-in is available for cloud thermostats.", "no_list_source": "Reconfirmation is available for sensors configured from the device list.", "account_unavailable": "The associated SmartTherm account is unavailable. Add the thermostat from the integration."}
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Thermostat controls",
+        "menu_options": {
+          "disable": "Disable controls",
+          "reconcile": "Check an unconfirmed command"
+        }
+      },
+      "identify": {
+        "title": "Identify your thermostat",
+        "description": "In a browser, open Settings → Devices & services → Devices. Open your SmartTherm thermostat. Copy the 32 characters after `/config/devices/device/` in its address and paste them below. Use the device from this SmartTherm entry.",
+        "data": {
+          "ha_device_id": "Home Assistant device ID"
+        }
+      },
+      "verify": {
+        "title": "Confirm the Manual setpoint",
+        "description": "Select Manual on {name} or in your SmartTherm app. Refresh the app and enter the current target in °C. Setup reads the thermostat to verify the value. After confirmation you can select the desired mode.",
+        "data": {
+          "manual_target": "Manual target temperature (°C)"
+        }
+      },
+      "disable": {
+        "title": "Disable controls for this thermostat?",
+        "description": "Home Assistant will continue to show sensor readings. The thermostat keeps its current mode and target."
+      },
+      "reconcile": {
+        "title": "Check the thermostat",
+        "description": "Home Assistant will read the current mode and target twice to resolve the pending command. You can then choose a new setting."
+      }
+    },
+    "error": {
+      "wrong_device": "Open the device belonging to this SmartTherm entry and copy its 32-character Home Assistant ID.",
+      "reading_mismatch": "Check that the thermostat is online, unlocked and showing °C in Manual. Refresh the app and enter its target in steps of 0.5 °C."
+    },
+    "abort": {
+      "companion_active": "Another SmartTherm controller is already configured for this entry.",
+      "unsupported_source": "Choose a loaded cloud entry for a supported type 22 thermostat with verified Celsius readings.",
+      "nothing_pending": "There is no unconfirmed command to check.",
+      "read_failed": "The two readings could not be verified. Check the thermostat and try again.",
+      "reconciled": "The thermostat confirmed its current mode and target. You can use its controls again."
+    }
   },
   "services": {
     "check_status_replies": {
@@ -28,6 +72,7 @@
     "check_unavailable": {"message": "The online thermostat and its Celsius configuration could not be verified."}
   },
   "entity": {
+    "climate": {"cloud_thermostat": {"name": "Thermostat"}},
     "sensor": {
       "type22_mode": {
         "name": "Operating mode",

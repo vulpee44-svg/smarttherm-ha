@@ -1,5 +1,9 @@
 # Test report and development checklist
 
+## Optional thermostat controls in 0.1.6-alpha
+
+The standalone suite passed 82 tests using synthetic devices. It covers changing modes and targets, refusing writes after loss of the device binding, lock and stale-state checks, and confirmation after a command. The Home Assistant suite also exercises manual device ID entry, rejection of a different thermostat, confirmation of the Manual setpoint and disabling controls.
+
 ## Status replies in 0.1.5-alpha
 
 The v0.1.4-alpha baseline passed 60 standalone tests. The updated suite passed 67 locally on CPython 3.12.14. Seven synthetic cases cover two matching identifiers, a repeated reference, one match, unusable or foreign frames, transport failure, eligibility and authentication rejection. The native suite includes the read-only action plus increasing and decreasing the DEMO target and selecting each of its three modes. Per-revision results are available from the workflow. [Validation runs](https://github.com/vulpee44-svg/smarttherm-ha/actions)
